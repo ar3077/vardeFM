@@ -145,7 +145,7 @@ the 10 field bytes.
 
 | Bits | Field |
 |---|---|
-| 3 | kind: 0 ConnectReq, 1 ConnectAck, 2 Data, 3 Disc, 4 DiscAck (sessions, §3.1–3.4), 5 Unproto (§3.5); 6 and 7 unassigned |
+| 3 | kind: 0 ConnectReq, 1 ConnectAck, 2 Data, 3 Disc, 4 DiscAck (sessions, §3.1–3.4), 5 Unproto (§3.5); 6 and 7 dropped |
 | 8 | session id (random, chosen by the caller) |
 | 3 | payload speed level |
 | 5 | ncw: payload codewords (0–24) |
@@ -176,6 +176,11 @@ burst as busy for about its first 1.7 s only (measured with v0.3.1 and with mast
 before kind 5). A narrow level-0 burst of one codeword (about 1.9 s on the air) is
 covered almost entirely. In a longer one, an older station that has something to send
 may start transmitting in the second half.
+
+Upstream stations with #69 (merged after 0.3.2) do better: they hold the channel busy for
+a burst of a kind they do not know, for as long as its header's `level` and `ncw` say it
+runs, so they hold busy for the whole of an Unproto burst. This build does not have #69
+yet: it still drops kinds 6 and 7 as above.
 
 ### 2.4 LDPC codes
 Systematic IRA codes: `H = [Hu | Hp]`, where `Hp` is a staircase (check *i* holds parity

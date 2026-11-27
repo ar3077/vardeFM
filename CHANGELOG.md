@@ -16,6 +16,12 @@ other upstream change since 0.3.2-ortoo.4. On the air this build is compatible w
 - **A `CONNECT` right after ABORT waits.** It is accepted (`OK`) but starts only when
   the aborted session's `Disc` exchange ends, by the abort's deadline; a second
   `CONNECT` meanwhile gets `WRONG`. Before, it started at once. (#58)
+- **Unproto waits for an aborted session's `Disc` exchange (fork).** A KISS frame
+  written during a session goes out only once the `Disc` exchange after ABORT has
+  ended, although the host gets DISCONNECTED at once.
+- **Unproto and upstream #69 (fork, docs).** PROTOCOL.md 2.3 now notes that upstream
+  stations with #69 hold the channel busy for a whole Unproto burst, while older ones
+  drop it. This build drops kinds 6 and 7 as before.
 
 ### Fixed
 - **ABORT's `Disc` could go into the peer's burst.** ABORT sent its one `Disc` at

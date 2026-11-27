@@ -16,7 +16,8 @@ pub enum Kind {
     DiscAck = 4,
     /// Unconnected broadcast: host frames for every station that hears it (no
     /// session, no acknowledgement). Stations older than this kind drop it like
-    /// a header that failed its CRC.
+    /// a header that failed its CRC; upstream stations with #69 instead hold the
+    /// channel busy for as long as its header says it runs.
     Unproto = 5,
 }
 
@@ -29,7 +30,8 @@ impl Kind {
             3 => Self::Disc,
             4 => Self::DiscAck,
             5 => Self::Unproto,
-            // 6 and 7 are unassigned: such a burst is dropped, as by older versions.
+            // 6 and 7 are unassigned: such a burst is dropped, as by versions before
+            // upstream #69 (which hold the channel busy for it instead).
             _ => return None,
         })
     }
@@ -39,7 +41,7 @@ impl Kind {
 ///
 /// | bits | field |
 /// |---|---|
-/// | 3 | kind (0-5; 6 and 7 unassigned, dropped) |
+/// | 3 | kind (0-5 Unproto; 6 and 7 dropped) |
 /// | 8 | session id |
 /// | 3 | payload speed level |
 /// | 5 | ncw: payload codewords (0-24) |
