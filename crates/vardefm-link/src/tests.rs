@@ -2880,3 +2880,52 @@ fn a_busy_timer_running_before_abort_does_not_shorten_it() {
     assert!(discs[0].0 >= end, "Disc into the carrier");
     assert_eq!(disconnects(&net, A), 1);
 }
+
+// ------------------------------------------------------------- Unproto and ABORT (fork)
+
+/// A KISS frame queued during a session waits for the aborted session's Disc exchange,
+/// although the host has DISCONNECTED and `is_idle()` is true at once. `peer` alive: the
+/// exchange ends on B's DiscAck. Not alive: it ends after A's 4th Disc and its wait.
+/// Returns when the abort ended, and the Unproto burst.
+fn unproto_after_abort(seed: u32, peer: bool) -> (f64, (f64, f64)) {
+    let mut net = quiet_session(seed, &[]);
+    let b = net.b();
+    net.nodes[b].dead = !peer;
+    let frame = vec![0x00, 0xaa, 0x55];
+    assert!(net.nodes[A].node.link.send_unproto(net.now, &frame));
+    let t0 = net.now;
+    net.nodes[A].node.link.abort(t0);
+    assert!(net.nodes[A].node.link.is_idle(), "is_idle() is the host's view: true at once");
+    net.run_until(60.0, |n| matches!(n.nodes[A].node.link.state, State::Idle));
+    let ended = net.now;
+    let early: Vec<_> = sent_by(&net, A, Kind::Unproto, t0);
+    assert!(
+        early.is_empty(),
+        "peer {peer}: Unproto at {early:.2?}, during the abort (ABORT {t0:.2}, ended {ended:.2})"
+    );
+    net.run_until(30.0, |n| n.nodes[A].node.link.stats.unproto_sent == 1);
+    let sent = sent_by(&net, A, Kind::Unproto, t0);
+    assert_eq!(sent.len(), 1, "peer {peer}: Unproto bursts {sent:.2?}");
+    let discs = sent_by(&net, A, Kind::Disc, t0);
+    if peer {
+        let ack = *sent_by(&net, b, Kind::DiscAck, t0).first().expect("B sent no DiscAck");
+        assert!(sent[0].0 >= ack.1, "Unproto at {:.2} before B's DiscAck ended at {:.2}", sent[0].0, ack.1);
+    } else {
+        assert_eq!(discs.len(), 4, "A's Discs at {discs:.2?}");
+        assert!(sent[0].0 >= ended, "Unproto at {:.2} before the abort ended at {ended:.2}", sent[0].0);
+    }
+    for d in &discs {
+        assert!(sent[0].0 >= d.1, "peer {peer}: Unproto at {:.2} before Disc {d:.2?}", sent[0].0);
+    }
+    assert_eq!(disconnects(&net, A), 1, "peer {peer}: A's host told DISCONNECTED once");
+    if peer {
+        net.run_until(10.0, |n| n.nodes[b].events.contains(&LinkEvent::Unproto(frame.clone())));
+    }
+    (ended, sent[0])
+}
+
+#[test]
+fn unproto_waits_for_the_abort_disc_exchange() {
+    unproto_after_abort(340, true);
+    unproto_after_abort(341, false);
+}

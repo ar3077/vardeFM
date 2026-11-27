@@ -819,7 +819,9 @@ impl Link {
     }
 
     /// A frame for an Unproto burst (from the KISS port): queued, and sent once no
-    /// session is active or being set up and the channel has been clear for
+    /// session is active, being set up or repeating an aborted session's Disc (while
+    /// that goes on `is_idle()` is already true: the host's view), and the channel has
+    /// been clear for
     /// [`UNPROTO_CLEAR_S`] plus a random wait. Frames that arrive within
     /// [`UNPROTO_BATCH_S`] of each other share a burst, as far as they fit, and
     /// always go out in the order they arrived. Returns false if the frame is
@@ -1363,7 +1365,9 @@ impl Link {
         }
     }
 
-    /// The next Unproto burst, if one is due. Called only in `State::Idle`.
+    /// The next Unproto burst, if one is due. Called only in `State::Idle`: not while
+    /// `State::Aborting`, although `is_idle()` is true then, since the aborted session's
+    /// Disc exchange still has the channel.
     fn poll_unproto(&mut self, now: f64, busy: bool) -> Option<Burst> {
         let u = &self.unproto;
         if u.queue.is_empty() || u.sending || busy {

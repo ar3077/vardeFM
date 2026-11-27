@@ -457,7 +457,9 @@ UI frame.
   far as they fit, in the order they arrived; frames are never reordered. The first frame
   waits at most 2 s for others. Frames that do not fit go in the next burst.
 - **Channel access:** an Unproto burst is sent only while the station has no session and is
-  not connecting, so frames written during a session wait until it ends. The channel must
+  not connecting, so frames written during a session wait until it ends. That includes the
+  `Disc` exchange after ABORT (§3.3): frames wait for it too, although the host already has
+  DISCONNECTED. The channel must
   also have been clear for 0.5 s plus a random 0–0.5 s, measured again before each burst.
   That is longer than a session's 0.2 s turnaround, so a broadcast does not step into
   the gap between two other stations' turns. Up to 64 frames or 32 KB wait; beyond that
