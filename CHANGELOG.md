@@ -6,6 +6,28 @@ run the same minor version.
 
 ## [Unreleased]
 
+## [0.3.2-ortoo.5] - 2026-11-27
+
+0.3.2-ortoo.4 with upstream PR #80 (issue #58) cherry-picked, for an on-air test; no
+other upstream change since 0.3.2-ortoo.4. On the air this build is compatible with
+0.3.2-ortoo.1 to .4 and with 0.3.x. Entries are upstream's, except those marked "(fork)".
+
+### Changed
+- **A `CONNECT` right after ABORT waits.** It is accepted (`OK`) but starts only when
+  the aborted session's `Disc` exchange ends, by the abort's deadline; a second
+  `CONNECT` meanwhile gets `WRONG`. Before, it started at once. (#58)
+
+### Fixed
+- **ABORT's `Disc` could go into the peer's burst.** ABORT sent its one `Disc` at
+  once, even while the peer was sending, and never again: if it was lost, the peer
+  stayed in the session. The `Disc` now goes in our answer slot after the peer's next
+  burst, or else on a clear channel, and is repeated like DISCONNECT's, up to 4 in all,
+  until a `DiscAck`, up to a deadline from the ABORT (the busy timeout, or longer if
+  the 4 `Disc`s need it). A called station that aborts before its `ConnectAck` went
+  out sends none, and does not take the caller's retries of that call as a new call.
+  DISCONNECTED is still reported at once, so the radio may key briefly after it. See
+  section 3.3 of [docs/PROTOCOL.md](docs/PROTOCOL.md). On-air compatible. (#58)
+
 ## [0.3.2-ortoo.4] - 2026-11-23
 
 Merged upstream master (29bcf4f). On the air this build is compatible with 0.3.2-ortoo.1
