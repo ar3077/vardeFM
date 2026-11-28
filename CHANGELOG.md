@@ -6,6 +6,12 @@ run the same minor version.
 
 ## [Unreleased]
 
+### Fixed
+- **A 0xFF byte cut Unproto bursts short (fork).** A receiver took any Unproto codeword
+  whose 4th byte was 0xFF for a digipeater's void marker. The frame in it and every later
+  frame of that burst were lost. A relayed broadcast through a last Via with SSID 15 can
+  do this (its SSID byte with the H bit is 0xFF), and so can binary frames.
+
 ## [0.3.2-ortoo.5] - 2026-11-27
 
 0.3.2-ortoo.4 with upstream PR #80 (issue #58) cherry-picked, for an on-air test; no

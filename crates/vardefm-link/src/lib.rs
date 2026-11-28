@@ -1656,9 +1656,11 @@ fn is_void(cw: &[u8]) -> bool {
     cw.get(3) == Some(&VOID_LEN)
 }
 
-/// A data-carrying burst with void codewords (connect payloads are never void).
+/// A data-carrying burst with void codewords (connect payloads are never void). Nor
+/// are Unproto payloads: a digipeater never repeats them, so a 0xFF at byte 3 is just
+/// a frame byte (an SSID byte with the H bit, a binary byte).
 fn has_void(rx: &RxBurst) -> bool {
-    !matches!(rx.header.kind, Kind::ConnectReq | Kind::ConnectAck)
+    !matches!(rx.header.kind, Kind::ConnectReq | Kind::ConnectAck | Kind::Unproto)
         && rx.payload.iter().any(|p| p.as_deref().is_some_and(is_void))
 }
 
