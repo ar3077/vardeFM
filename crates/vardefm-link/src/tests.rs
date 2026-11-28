@@ -1340,6 +1340,56 @@ fn unproto_is_held_during_a_session_and_received_in_any_state() {
     net.run_until(10.0, |n| n.nodes[1].events.contains(&LinkEvent::Unproto(vec![0x00, 0xaa])));
 }
 
+/// Packs `frames` into an Unproto burst at level 0, checks that byte 3 of codeword 1 is
+/// 0xFF (the digipeater's void marker in a Data burst), and returns what a station
+/// that decodes every codeword delivers.
+fn unproto_with_ff_at_byte_3(frames: &[Vec<u8>]) -> Vec<Vec<u8>> {
+    let payload = pack_unproto(0, frames);
+    assert!(payload.len() >= 2, "the frames fit in one codeword");
+    assert_eq!(payload[1][3], 0xff, "byte 3 of codeword 1 is not 0xFF");
+    let header = Header { kind: Kind::Unproto, level: 0, ncw: payload.len() as u8, ..Header::default() };
+    let mut l = lone_link(1);
+    l.on_burst(1.0, &rx_of(&Burst { header, payload }));
+    unproto_events(&mut l)
+}
+
+#[test]
+fn unproto_codeword_with_ff_at_byte_3_is_not_a_void() {
+    // Frame 1 (type byte + 140 bytes) fills stream bytes 3..143; frame 2's length
+    // takes 144-145, its type byte 146 (codeword 1, byte 0), then 0xFF from byte 147.
+    let frames = vec![[vec![0x00], vec![0x11; 140]].concat(), [vec![0x00], vec![0xff; 20]].concat()];
+    assert_eq!(unproto_with_ff_at_byte_3(&frames), frames);
+}
+
+/// An AX.25 address field as Ortoo builds it (server.js `ax25Address`): the call
+/// shifted left one bit, then `0x60 | SSID << 1 | last`, plus 0x80 for the H bit.
+fn ax25_addr(call: &str, ssid: u8, last: bool, h: bool) -> Vec<u8> {
+    let mut a: Vec<u8> = format!("{call:<6}").bytes().map(|c| c << 1).collect();
+    a.push(0x60 | ssid << 1 | u8::from(last) | if h { 0x80 } else { 0 });
+    a
+}
+
+/// A KISS type-0 UI frame to ALL from N3LO-4 via N3LO-15, as repeated by N3LO-15
+/// (Ortoo's "Relay broadcasts": H bit set on its slot): that SSID byte is 0xFF.
+fn relayed_ui(text_len: usize) -> Vec<u8> {
+    let mut f = vec![0x00];
+    f.extend(ax25_addr("ALL", 0, false, false));
+    f.extend(ax25_addr("N3LO", 4, false, false));
+    f.extend(ax25_addr("N3LO", 15, true, true));
+    f.extend([0x03, 0xf0]);
+    f.extend((0..text_len).map(|i| b'a' + (i % 26) as u8));
+    f
+}
+
+#[test]
+fn relayed_ui_frame_via_ssid_15_is_not_a_void() {
+    assert_eq!(relayed_ui(0)[21], 0xff, "the relaying digipeater's SSID byte");
+    // Frame 3 starts at stream byte 1 + (26 + 40) + (26 + 33) = 126; its SSID byte is
+    // 2 + 21 bytes further, at 149: byte 3 of codeword 1.
+    let frames = vec![relayed_ui(40), relayed_ui(33), relayed_ui(20)];
+    assert_eq!(unproto_with_ff_at_byte_3(&frames), frames);
+}
+
 // ------------------------------------------------------------- Unproto and digipeaters
 
 #[test]
