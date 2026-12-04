@@ -1196,6 +1196,7 @@ dependencies = [
  "vardefm-ptt",
  "vardefm-sim",
  "vardefm-tnc",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

@@ -26,6 +26,11 @@ ctrlc = "3.5"
 [target.'cfg(unix)'.dependencies]
 signal-hook = { version = "0.4", default-features = false }
 
+# Windows: hold off the end of the process when the console window is closed, so PTT is released.
+# Already in the tree through ctrlc, with the same features.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console"] }
+
 [lib]
 name = "vardefm_cli"
 path = "src/lib.rs"

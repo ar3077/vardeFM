@@ -11,6 +11,10 @@ run the same minor version.
   whose 4th byte was 0xFF for a digipeater's void marker. The frame in it and every later
   frame of that burst were lost. A relayed broadcast through a last Via with SSID 15 can
   do this (its SSID byte with the H bit is 0xFF), and so can binary frames.
+- **Closing the modem window releases PTT (fork, Windows).** Closing the console window
+  (or Windows Terminal tab) during a burst ended VardeFM before it unkeyed, so a
+  CM108/AIOC interface could stay keyed. It now stops and releases PTT first, as on
+  Ctrl+C. Ending the process from Task Manager still can't be caught.
 
 ## [0.3.2-ortoo.5] - 2026-11-27
 

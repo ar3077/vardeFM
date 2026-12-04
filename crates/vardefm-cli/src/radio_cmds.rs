@@ -16,6 +16,8 @@ fn e(x: impl std::fmt::Display) -> String {
 
 /// Ctrl-C sets the returned flag, so loops can stop and release PTT. On Linux and macOS
 /// SIGTERM sets it too: that is what `systemctl stop`, `kill` and a system shutdown send.
+/// On Windows closing the console window sets it too, and the process is kept alive until
+/// PTT is released (see [`console_close`]).
 ///
 /// SIGHUP (the terminal or SSH session closed) is left alone, so a modem started with
 /// `nohup` keeps running.
@@ -25,7 +27,62 @@ pub fn stop_flag() -> Arc<AtomicBool> {
     let _ = ctrlc::set_handler(move || s.store(true, Ordering::Relaxed));
     #[cfg(unix)]
     let _ = signal_hook::flag::register(signal_hook::consts::SIGTERM, stop.clone());
+    // After ctrlc's handler: Windows calls the last registered handler first.
+    #[cfg(windows)]
+    console_close::install(stop.clone());
     stop
+}
+
+/// Windows ends a console process as soon as its console control handler returns from a
+/// close event (console window or Windows Terminal tab closed, logoff, shutdown), or after
+/// about 5 s if it doesn't return. ctrlc's handler returns at once, so the process used to
+/// be killed before the main loop saw the stop flag: PTT stayed keyed (a CM108/AIOC GPIO
+/// stays set until written again).
+///
+/// This handler runs before ctrlc's. For a close event it sets the stop flag and then holds
+/// the process for up to [`console_close::GRACE`]: the command releases PTT and returns, and
+/// returning from `main` ends the process, this waiting thread with it. Ctrl-C and
+/// Ctrl-Break are passed on to ctrlc unchanged.
+///
+/// Logoff and shutdown are best effort: Windows doesn't send them to a console process that
+/// has loaded user32.dll, which audio (COM) does. Ending the process from Task Manager or
+/// `taskkill /F` can't be caught at all.
+#[cfg(windows)]
+mod console_close {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, OnceLock};
+    use std::time::Duration;
+    use windows_sys::core::BOOL;
+    use windows_sys::Win32::Foundation::{FALSE, TRUE};
+    use windows_sys::Win32::System::Console::{
+        SetConsoleCtrlHandler, CTRL_CLOSE_EVENT, CTRL_LOGOFF_EVENT, CTRL_SHUTDOWN_EVENT,
+    };
+
+    /// How long a close event may hold off the end of the process; Windows allows about 5 s.
+    pub const GRACE: Duration = Duration::from_secs(4);
+
+    static STOP: OnceLock<Arc<AtomicBool>> = OnceLock::new();
+
+    /// Registers the handler once; later calls do nothing, like `ctrlc::set_handler`.
+    pub fn install(stop: Arc<AtomicBool>) {
+        if STOP.set(stop).is_ok() {
+            // SAFETY: `handler` is a plain function that lives as long as the process.
+            unsafe { SetConsoleCtrlHandler(Some(handler), TRUE) };
+        }
+    }
+
+    unsafe extern "system" fn handler(event: u32) -> BOOL {
+        match event {
+            CTRL_CLOSE_EVENT | CTRL_LOGOFF_EVENT | CTRL_SHUTDOWN_EVENT => {
+                if let Some(stop) = STOP.get() {
+                    stop.store(true, Ordering::Relaxed);
+                }
+                std::thread::sleep(GRACE);
+                TRUE
+            }
+            _ => FALSE,
+        }
+    }
 }
 
 pub fn devices() -> Res {
