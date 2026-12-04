@@ -6,6 +6,12 @@ run the same minor version.
 
 ## [Unreleased]
 
+## [0.3.2-ortoo.6] - 2026-12-04
+
+0.3.2-ortoo.5 with a receive fix for Unproto and a Windows build that needs no Visual C++
+runtime; no upstream change since 0.3.2-ortoo.4. On the air this build is compatible with
+0.3.2-ortoo.1 to .5 and with 0.3.x. Entries are upstream's, except those marked "(fork)".
+
 ### Fixed
 - **A 0xFF byte cut Unproto bursts short (fork).** A receiver took any Unproto codeword
   whose 4th byte was 0xFF for a digipeater's void marker. The frame in it and every later
@@ -15,6 +21,10 @@ run the same minor version.
   (or Windows Terminal tab) during a burst ended VardeFM before it unkeyed, so a
   CM108/AIOC interface could stay keyed. It now stops and releases PTT first, as on
   Ctrl+C. Ending the process from Task Manager still can't be caught.
+
+### Changed
+- **Windows: no Visual C++ runtime needed (fork).** vardefm.exe has the C runtime built
+  in, so it no longer needs vcruntime140.dll or the Visual C++ Redistributable.
 
 ## [0.3.2-ortoo.5] - 2026-11-27
 
