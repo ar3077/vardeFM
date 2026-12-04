@@ -1,0 +1,4 @@
+# Windows: link the C runtime statically, so vardefm.exe needs no vcruntime140.dll
+# (Visual C++ Redistributable) on the station PC.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
