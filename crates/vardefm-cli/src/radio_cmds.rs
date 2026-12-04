@@ -17,7 +17,7 @@ fn e(x: impl std::fmt::Display) -> String {
 /// Ctrl-C sets the returned flag, so loops can stop and release PTT. On Linux and macOS
 /// SIGTERM sets it too: that is what `systemctl stop`, `kill` and a system shutdown send.
 /// On Windows closing the console window sets it too, and the process is kept alive until
-/// PTT is released (see [`console_close`]).
+/// PTT is released (see `console_close`).
 ///
 /// SIGHUP (the terminal or SSH session closed) is left alone, so a modem started with
 /// `nohup` keeps running.
@@ -45,7 +45,7 @@ pub fn stop_flag() -> Arc<AtomicBool> {
 /// Ctrl-Break are passed on to ctrlc unchanged.
 ///
 /// Logoff and shutdown are best effort: Windows doesn't send them to a console process that
-/// has loaded user32.dll, which audio (COM) does. Ending the process from Task Manager or
+/// has loaded user32.dll, which opening audio (COM) does. Ending the process from Task Manager or
 /// `taskkill /F` can't be caught at all.
 #[cfg(windows)]
 mod console_close {
